@@ -111,6 +111,7 @@ class StubPtySession implements TerminalBackendSession {
   pendingText = ''
   historyTruncated = false
   throwOnSend = false
+  capturedTexts: string[] = []
 
   constructor(mode: StubMode) {
     this.mode = mode
@@ -118,6 +119,7 @@ class StubPtySession implements TerminalBackendSession {
 
   startSend(request: TerminalSendRequest): TerminalSendOperation {
     this.sends += 1
+    this.capturedTexts.push(request.text)
     if (request.text.startsWith('stty -echo')) {
       if (this.mode === 'init-exit') {
         this.statusValue = { kind: 'exited', exitCode: 1, signal: null }
@@ -338,6 +340,25 @@ describe('tool-bash-persistent', () => {
     await fiber.dispose()
     expect(ctx.tools.schemas()).toEqual([])
     expect(ctx.tools.get('bash')).toBeUndefined()
+  })
+
+  it('escapes non-ASCII and control bytes to pure ASCII before the PTY write', async () => {
+    const { ctx, owner, stub } = await setup({ backendType: 'stub' })
+    const command = "printf '%s' 你好👋é 'q' \"d\"\necho __DSH_PERSISTENT_BASH_END_x:"
+    await call(ctx, owner, command)
+    const wrapped = stub.sessions[0]!.capturedTexts.find(text => text.includes('__DSH_PERSISTENT_BASH_START'))
+    expect(wrapped).toBeDefined()
+    // The whole wrapped command crosses the PTY as ASCII; no multi-byte UTF-8 survives.
+    expect([...Buffer.from(wrapped!, 'utf8')].every(byte => byte < 0x80)).toBe(true)
+    // CJK, emoji, and combining marks arrive as ANSI-C \xHH escapes.
+    expect(wrapped).toContain('\\xe4\\xbd\\xa0\\xe5\\xa5\\xbd')
+    expect(wrapped).toContain('\\xf0\\x9f\\x91\\x8b')
+    expect(wrapped).toContain('\\xcc\\x81')
+    // Quotes stay escaped and the embedded newline stays \n, so the wrapper is one physical line.
+    expect(wrapped).toContain("\\'")
+    expect(wrapped).not.toMatch(/[\n\r]/)
+    // Marker-like command text is preserved verbatim, not confused with the completion marker.
+    expect(wrapped).toContain('__DSH_PERSISTENT_BASH_END_x:')
   })
 
   it('handles inferred idle, stdin_read fallback, shell exit, clipping, and cleanup', async () => {

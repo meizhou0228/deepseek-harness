@@ -3,6 +3,7 @@
  * @module @deepseek-ai/dsh-tool-bash-persistent
  */
 
+import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -67,11 +68,25 @@ function markers(): CommandMarkers {
 }
 
 function quoteForBash(value: string): string {
-  return `$'${value
+  const escaped = value
     .replaceAll('\\', '\\\\')
     .replaceAll("'", "\\'")
     .replaceAll('\r', '\\r')
-    .replaceAll('\n', '\\n')}'`
+    .replaceAll('\n', '\\n')
+  // macOS ships bash 3.2, whose readline corrupts non-ASCII (multi-byte
+  // UTF-8) bytes on fast PTY writes (node-pty #833); a garbled command can
+  // prevent the completion marker from ever printing and drag the call to
+  // the 300 s deadline. Encode each byte >= 0x80 as an ANSI-C \xHH escape
+  // so the command that crosses the PTY stays pure ASCII.
+  let out = ''
+  for (const byte of Buffer.from(escaped, 'utf8')) {
+    if (byte >= 0x80) {
+      out += `\\x${byte.toString(16).padStart(2, '0')}`
+    } else {
+      out += String.fromCharCode(byte)
+    }
+  }
+  return `$'${out}'`
 }
 
 function wrapCommand(command: string, marker: CommandMarkers): string {
