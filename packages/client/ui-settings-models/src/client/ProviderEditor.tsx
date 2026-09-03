@@ -7,7 +7,8 @@
  * a key is entered; a blank key materializes a reference-free profile for
  * provider-native authentication);
  * the collapsed 自定义设置 area carries the per-family extras (`baseURL` for
- * both families, DeepSeek's id/name/context-window model catalog, and the
+ * both families, pi-ai per-model input capabilities, DeepSeek's
+ * id/name/context-window model catalog, and the
  * display name and wire protocol of a pi-ai route the adapter does not ship —
  * the two fields the create card asked that route for, editable here for the
  * same reason).
@@ -211,9 +212,28 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       : schema.setPath(current, [key], value))
   }
 
-  // The model list is validated by the same per-row checker for both families,
-  // so a bad row is named by its position rather than by a blanket message.
-  const modelFailure = validateDeepSeekModels(schema.getPath(draft, ['models']))
+  const configuredDefaultInput = schema.getPath(fallback, ['defaultInput'])
+  const defaultInput = Array.isArray(configuredDefaultInput)
+    ? configuredDefaultInput.filter((value): value is string => typeof value === 'string')
+    : ['text']
+  // Hand-declared pi-ai routes own their model input declarations. Installed
+  // catalog routes resolve an intermediate catalog capability that this form
+  // does not receive, so their rows keep using the adapter-owned validation.
+  const validatesInput = layout === 'pi-ai' && props.declared === true
+  /** The model catalog beneath the user layer: composition pin, then schema default. */
+  const inheritedModels = (): unknown => {
+    const pinned = schema.getPath(namespace.base, [...settingsPath, 'models'])
+    return pinned ?? schema.nodeAtPath(root, [...settingsPath, 'models'])?.meta.default
+  }
+  /** The same effective rows used by both rendering and save validation. */
+  const effectiveModels = (source: unknown): unknown => schema.hasPath(source, ['models'])
+    ? schema.getPath(source, ['models'])
+    : inheritedModels()
+  const validateModels = (value: unknown) => validateDeepSeekModels(
+    value,
+    validatesInput ? defaultInput : undefined,
+  )
+  const modelFailure = validateModels(effectiveModels(draft))
   const keyFailure = apiKeyFailure(keyDraft)
   // What a probe or a write must carry: the typed key with paste whitespace
   // removed. A blank field yields an empty string, which both call sites read
@@ -257,7 +277,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       // with a bad row; it stays because the schema check below would refuse
       // the write with a message naming a path instead of the row, and because
       // nothing but this function decides what is written.
-      const failure = validateDeepSeekModels(schema.getPath(next, ['models']))
+      const failure = validateModels(effectiveModels(next))
       /* v8 ignore next 3 -- unreachable from the card: the same failure disables submit */
       if (failure !== undefined) {
         return `${t('model')} ${String(failure.index + 1)}: ${t(failure.key)}`
@@ -316,18 +336,6 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const keyLocked = keyState?.writable === false
 
   /**
-   * The catalog beneath the user layer: what the composition entry pinned, or
-   * else the schema default that `resolve` would supply. The effective value
-   * cannot answer this — it still carries the stored override until the unset
-   * is applied, so reading it would echo that override straight back the
-   * moment reset drops it, leaving the rows unchanged until a reload.
-   */
-  const inheritedModels = (): unknown => {
-    const pinned = schema.getPath(namespace.base, [...settingsPath, 'models'])
-    return pinned ?? schema.nodeAtPath(root, [...settingsPath, 'models'])?.meta.default
-  }
-
-  /**
    * The curated fields of one known adapter family. The family arrives
    * narrowed so the per-family branches below are total: an unknown namespace
    * renders the hint instead and never reaches this body.
@@ -337,9 +345,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     // A whole-section `llm-deepseek` profile is a composition fact with no
     // per-route identity for its schema to carry, hence the family test.
     const ownsIdentity = family === 'pi-ai' && props.declared === true
-    const customModels = schema.getPath(draft, ['models'])
     const modelsOverridden = schema.hasPath(draft, ['models'])
-    const models = modelDrafts(modelsOverridden ? customModels : inheritedModels())
+    const models = modelDrafts(effectiveModels(draft))
     const defaultContextWindow = schema.getPath(fallback, ['defaultContextWindow'])
     const defaultMaxTokens = schema.getPath(fallback, ['maxTokens'])
     const keyPlaceholder = keyLocked
@@ -464,6 +471,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
               : (
                 <ModelListEditor
                   {...catalogProps}
+                  inputCapabilities={validatesInput}
+                  defaultInput={defaultInput}
                   probe={probe}
                   probeBlocked={keyFailure}
                   operations={operations}

@@ -1,6 +1,6 @@
 /**
- * The model list of one pi-ai provider profile, plus the action that asks the
- * provider what it serves.
+ * The model list of one pi-ai provider profile, including each model's input
+ * capabilities, plus the action that asks the provider what it serves.
  *
  * The list is the profile's `models` array as the card holds it: an empty list
  * means "serve this route's built-in catalog", and any entry replaces that
@@ -42,6 +42,25 @@ function numberOf(model: ModelDraft, key: string): number | undefined {
   return typeof value === 'number' ? value : undefined
 }
 
+/** A model's explicit modalities, or the provider fallback when it has no answer. */
+function modalitiesOf(model: ModelDraft, fallback: readonly string[]): readonly string[] {
+  const input = model['input']
+  return Array.isArray(input) && input.length > 0 && input.every(value => typeof value === 'string')
+    ? input
+    : fallback
+}
+
+/** Replace the known input choices while preserving modalities this editor does not own. */
+function inputWithImage(current: readonly string[], image: boolean): string[] {
+  const other = current.filter(value => value !== 'text' && value !== 'image')
+  return ['text', ...image ? ['image'] : [], ...other]
+}
+
+/** Add mandatory text input to an invalid capability array without dropping other modalities. */
+function ensureTextInput(current: readonly string[]): string[] {
+  return ['text', ...current.filter(value => value !== 'text')]
+}
+
 /** What an interrogation needs, taken from the live form. */
 export interface ProbeTarget {
   /** Settings namespace whose adapter family answers. */
@@ -70,6 +89,10 @@ export interface ModelListEditorProps {
   onChange: (models: ModelDraft[]) => void
   /** Remove the user-owned array and return to inheritance; absent on a create. */
   onReset?: () => void
+  /** Whether this hand-declared route owns per-model input capability declarations. */
+  inputCapabilities: boolean
+  /** Provider fallback used when one declared model has no explicit, non-empty input list. */
+  defaultInput: readonly string[]
   /** Endpoint facts for the fetch action. */
   probe: ProbeTarget
   /**
@@ -141,10 +164,11 @@ function capacitySpelling(value: number | undefined): string {
   return value === undefined ? '' : formatCapacity(value)
 }
 
-/** Adopt a candidate, keeping whatever capacities the provider disclosed. */
+/** Adopt a candidate as text-only, keeping whatever capacities the provider disclosed. */
 function adopt(candidate: LlmDiscoveredModel): ModelDraft {
   return {
     id: candidate.id,
+    input: ['text'],
     ...candidate.name === undefined ? {} : { name: candidate.name },
     ...candidate.contextWindow === undefined ? {} : { contextWindow: candidate.contextWindow },
     ...candidate.maxTokens === undefined ? {} : { maxTokens: candidate.maxTokens },
@@ -157,14 +181,14 @@ function adopt(candidate: LlmDiscoveredModel): ModelDraft {
  * @returns the model-list editor.
  */
 export function ModelListEditor(props: ModelListEditorProps): ReactNode {
-  const { models, onChange, probe, operations, t, disabled } = props
+  const { models, onChange, probe, operations, t, disabled, inputCapabilities, defaultInput } = props
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const [candidates, setCandidates] = useState<readonly LlmDiscoveredModel[] | undefined>(undefined)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [candidateQuery, setCandidateQuery] = useState('')
-  // Rows carry an id and a name; capacities are the exception, so they stay
-  // folded until asked for rather than crowding every row with four inputs.
+  // Input capabilities and capacities stay folded until requested, rather
+  // than crowding each row beside its model id and display name.
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
   // Capacities are edited as text, so a field's keystrokes are held here rather
   // than re-derived from the parsed count on every change — that would rewrite
@@ -209,7 +233,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
     })
   }
 
-  const patch = (index: number, next: Record<string, string | number | undefined>): void => {
+  const patch = (index: number, next: Record<string, unknown>): void => {
     onChange(models.map((model, at) => {
       if (at !== index) return model
       // Rebuilt rather than spread over: an emptied optional field has to leave
@@ -407,6 +431,37 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
           {expanded.has(index)
             ? (
               <div className={styles['modelAdvanced']}>
+                {inputCapabilities && (
+                  <fieldset className={styles['modelCapabilities']}>
+                    <legend className={styles['modelFieldLabel']}>{t('modelInputCapabilities')}</legend>
+                    <label className={styles['modelCapability']}>
+                      <input
+                        type="checkbox"
+                        checked={modalitiesOf(model, defaultInput).includes('text')}
+                        aria-label={`${t('modelInputText')} ${index + 1}`}
+                        disabled={disabled || modalitiesOf(model, defaultInput).includes('text')}
+                        onChange={() => {
+                          patch(index, { input: ensureTextInput(modalitiesOf(model, defaultInput)) })
+                        }}
+                      />
+                      <span>{t('modelInputText')}</span>
+                    </label>
+                    <label className={styles['modelCapability']}>
+                      <input
+                        type="checkbox"
+                        checked={modalitiesOf(model, defaultInput).includes('image')}
+                        aria-label={`${t('modelInputImage')} ${index + 1}`}
+                        disabled={disabled}
+                        onChange={(event) => {
+                          patch(index, {
+                            input: inputWithImage(modalitiesOf(model, defaultInput), event.target.checked),
+                          })
+                        }}
+                      />
+                      <span>{t('modelInputImage')}</span>
+                    </label>
+                  </fieldset>
+                )}
                 <label className={styles['modelField']}>
                   <span className={styles['modelFieldLabel']}>{t('modelContextWindow')}</span>
                   <input
