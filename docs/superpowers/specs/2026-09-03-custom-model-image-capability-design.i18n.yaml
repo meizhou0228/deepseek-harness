@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-09-03-custom-model-image-capability-design.md
-2026-09-03-custom-model-image-capability-design.md: ea92625ef88811779e01847b865b98cd86b7f7c0
-2026-09-03-custom-model-image-capability-design.zh.md: 28410b1fe5c34d6017288eae18b8464327cab4f7
+2026-09-03-custom-model-image-capability-design.md: 1103aae4d0644c3e7dbfd2ae46af48832c9e5d62
+2026-09-03-custom-model-image-capability-design.zh.md: 2394368a24a8c005aa0dc25ce6f7cd352339522a

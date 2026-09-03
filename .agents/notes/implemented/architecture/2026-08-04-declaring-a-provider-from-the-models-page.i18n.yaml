@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-08-04-declaring-a-provider-from-the-models-page.md
-2026-08-04-declaring-a-provider-from-the-models-page.md: d864b9a27ec7503c7ae85eaea3e397b1a693a2c6
-2026-08-04-declaring-a-provider-from-the-models-page.zh.md: 3a9ef126baa186a9da81096aa797ddf1dd5844c8
+2026-08-04-declaring-a-provider-from-the-models-page.md: 794a48b7f416f32f0a50f78a53be12db97e9572e
+2026-08-04-declaring-a-provider-from-the-models-page.zh.md: 2da4b0553a1fbb317577d24223fab3b4d6806465

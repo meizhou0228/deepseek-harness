@@ -36,7 +36,6 @@ const PiAiConfig = Schema.object({
       name: Schema.string(),
       contextWindow: Schema.number(),
       maxTokens: Schema.number(),
-      input: Schema.array(Schema.union(['text', 'image', 'audio'])),
     })),
     reasoning: Schema.union(['off', 'high']),
   })),
@@ -276,123 +275,6 @@ describe('model list editing', () => {
       expectedRevision: 3,
       ops: [{ op: 'set', path: ['providers', 'openai', 'models'], value: [{ id: 'acme-large', contextWindow: 65_536 }] }],
     })
-  })
-
-  it('declares image input per model and keeps text plus unknown modalities', async () => {
-    const { mutate } = await mountSection({
-      providers: {
-        openai: {
-          baseURL: 'https://proxy.example/v1',
-          defaultInput: ['text'],
-          models: [{ id: 'vision', input: ['text', 'image', 'audio'] }, { id: 'plain' }],
-        },
-      },
-      declaredRoutes: ['openai'],
-    })
-    openEditor('openai')
-
-    expandModel(1)
-    const firstText = screen.getByLabelText<HTMLInputElement>(`${en.modelInputText} 1`)
-    expect(firstText.checked).toBe(true)
-    expect(firstText.disabled).toBe(true)
-    const firstImage = screen.getByLabelText<HTMLInputElement>(`${en.modelInputImage} 1`)
-    expect(firstImage.checked).toBe(true)
-    fireEvent.click(firstImage)
-
-    expandModel(2)
-    const secondImage = screen.getByLabelText<HTMLInputElement>(`${en.modelInputImage} 2`)
-    expect(secondImage.checked).toBe(false)
-    fireEvent.click(secondImage)
-    fireEvent.click(screen.getByText(en.apply))
-
-    await waitFor(() => { expect(mutate).toHaveBeenCalled() })
-    expect(firstMutate(mutate).ops[0]?.value).toEqual([
-      { id: 'vision', input: ['text', 'audio'] },
-      { id: 'plain', input: ['text', 'image'] },
-    ])
-  })
-
-  it('can disable an inherited provider image capability for one model', async () => {
-    const { mutate } = await mountSection({
-      providers: {
-        openai: {
-          baseURL: 'https://proxy.example/v1',
-          defaultInput: ['text', 'image'],
-          models: [{ id: 'inherited' }],
-        },
-      },
-      declaredRoutes: ['openai'],
-    })
-    openEditor('openai')
-    expandModel(1)
-
-    const image = screen.getByLabelText<HTMLInputElement>(`${en.modelInputImage} 1`)
-    expect(image.checked).toBe(true)
-    fireEvent.click(image)
-    fireEvent.click(screen.getByText(en.apply))
-
-    await waitFor(() => { expect(mutate).toHaveBeenCalled() })
-    expect(firstMutate(mutate).ops[0]?.value).toEqual([{ id: 'inherited', input: ['text'] }])
-  })
-
-  it('leaves installed catalog capabilities to the adapter catalog', async () => {
-    await mountSection({
-      providers: {
-        openai: {
-          baseURL: 'https://proxy.example/v1',
-          defaultInput: ['text', 'image'],
-          models: [{ id: 'catalog-model' }],
-        },
-      },
-    })
-    openEditor('openai')
-    expandModel(1)
-
-    expect(screen.queryByLabelText(`${en.modelInputImage} 1`)).toBeNull()
-  })
-
-  it('repairs an image-only declared model before allowing save', async () => {
-    const { mutate } = await mountSection({
-      providers: {
-        openai: {
-          baseURL: 'https://proxy.example/v1',
-          defaultInput: ['text'],
-          models: [{ id: 'invalid', input: ['image'] }],
-        },
-      },
-      declaredRoutes: ['openai'],
-    })
-    openEditor('openai')
-    expandModel(1)
-
-    const text = screen.getByLabelText<HTMLInputElement>(`${en.modelInputText} 1`)
-    expect(text.checked).toBe(false)
-    expect(text.disabled).toBe(false)
-    expect(screen.getByText(`${en.model} 1: ${en.modelInputTextRequired}`)).toBeTruthy()
-    expect(buttonNamed(en.apply).disabled).toBe(true)
-
-    fireEvent.click(text)
-    fireEvent.click(screen.getByText(en.apply))
-    await waitFor(() => { expect(mutate).toHaveBeenCalled() })
-    expect(firstMutate(mutate).ops[0]?.value).toEqual([
-      { id: 'invalid', input: ['text', 'image'] },
-    ])
-  })
-
-  it('validates image-only models inherited from the composition layer', async () => {
-    const { mutate } = await mountSection({
-      providers: { openai: { baseURL: 'https://proxy.example/v1', defaultInput: ['text'] } },
-      userProviders: { openai: { baseURL: 'https://proxy.example/v1' } },
-      baseProviders: { openai: { models: [{ id: 'inherited-invalid', input: ['image'] }] } },
-      declaredRoutes: ['openai'],
-    })
-    openEditor('openai')
-    expandModel(1)
-
-    expect(screen.getByLabelText<HTMLInputElement>(`${en.modelInputText} 1`).checked).toBe(false)
-    expect(screen.getByText(`${en.model} 1: ${en.modelInputTextRequired}`)).toBeTruthy()
-    expect(buttonNamed(en.apply).disabled).toBe(true)
-    expect(mutate).not.toHaveBeenCalled()
   })
 
   it('names a duplicate model id in the edit flow too', async () => {
@@ -673,7 +555,7 @@ describe('endpoint interrogation', () => {
     await waitFor(() => { expect(mutate).toHaveBeenCalled() })
     expect(firstMutate(mutate).ops[0]?.value).toEqual([
       { id: 'kept', contextWindow: 111 },
-      { id: 'fresh', input: ['text'], contextWindow: 4096, maxTokens: 2048, name: 'Fresh' },
+      { id: 'fresh', contextWindow: 4096, maxTokens: 2048, name: 'Fresh' },
     ])
   })
 
@@ -783,10 +665,7 @@ describe('endpoint interrogation', () => {
 
     await waitFor(() => { expect(mutate).toHaveBeenCalled() })
     // A disclosed output cap rides along with the candidate that has one.
-    expect(firstMutate(mutate).ops[0]?.value).toEqual([
-      { id: 'a', input: ['text'] },
-      { id: 'b', input: ['text'], maxTokens: 2048 },
-    ])
+    expect(firstMutate(mutate).ops[0]?.value).toEqual([{ id: 'a' }, { id: 'b', maxTokens: 2048 }])
   })
 
   it('filters by model id or name, selects visible candidates, and clears every selection', async () => {

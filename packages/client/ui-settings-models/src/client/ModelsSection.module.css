@@ -502,31 +502,10 @@
   padding: 8px 4px 2px;
 }
 
-.modelField,
-.modelCapabilities {
+.modelField {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.modelCapabilities {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.modelCapability {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.modelCapability input {
-  margin: 0;
 }
 
 .modelFieldLabel {
