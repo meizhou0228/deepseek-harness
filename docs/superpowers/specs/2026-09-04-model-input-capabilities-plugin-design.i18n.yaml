@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-09-04-model-input-capabilities-plugin-design.md
-2026-09-04-model-input-capabilities-plugin-design.md: c90b609e64b5e635146d9e9fdf3b8eaca7a7e975
-2026-09-04-model-input-capabilities-plugin-design.zh.md: 5251c83a47fc3f1d07b45724a04b0ecd84124b5c
+2026-09-04-model-input-capabilities-plugin-design.md: ad2f8395be16bcd4a74d2687141482acdac17761
+2026-09-04-model-input-capabilities-plugin-design.zh.md: 3d72012f2f160ff14d58234a0233ca2822ae124d

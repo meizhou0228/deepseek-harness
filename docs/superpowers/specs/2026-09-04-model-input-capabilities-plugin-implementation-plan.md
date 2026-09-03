@@ -49,7 +49,7 @@ Create public repository `meizhou0228/dsh-model-input-capabilities`, push the pl
 Create a clean temporary DSH profile and execute:
 
 ```sh
- dsh plugin --profile <clean-profile> add github:meizhou0228/dsh-model-input-capabilities#v0.1.0
+ dsh plugin --profile <clean-profile> add -w github:meizhou0228/dsh-model-input-capabilities#v0.1.0
 ```
 
 Inspect the installed package and composed profile. Start only a managed verification process on a distinct URL if the existing 3080 process cannot use that clean profile; otherwise use non-server config inspection. Remove the temporary profile after verification.

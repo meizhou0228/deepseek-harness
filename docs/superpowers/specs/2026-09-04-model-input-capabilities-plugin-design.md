@@ -35,10 +35,10 @@ The public repository root is an installable package named `dsh-model-input-capa
 The release target is `v0.1.0`. The intended profile command is:
 
 ```sh
- dsh plugin --profile web add github:meizhou0228/dsh-model-input-capabilities#v0.1.0
+ dsh plugin --profile web add -w github:meizhou0228/dsh-model-input-capabilities#v0.1.0
 ```
 
-The release process must execute that exact command against a clean profile before the plugin README presents it as verified. Removal uses the installed package name through `dsh plugin --profile web remove dsh-model-input-capabilities`.
+The release process must execute that exact command against a clean profile before the plugin README presents it as verified. Removal uses the installed package name through `dsh plugin --profile web remove -w dsh-model-input-capabilities`.
 
 ## Core extraction
 

@@ -35,10 +35,10 @@
 首个发布目标是 `v0.1.0`。预期的 profile 命令是：
 
 ```sh
- dsh plugin --profile web add github:meizhou0228/dsh-model-input-capabilities#v0.1.0
+ dsh plugin --profile web add -w github:meizhou0228/dsh-model-input-capabilities#v0.1.0
 ```
 
-发布流程必须对干净 profile 执行这条完整命令，插件 README 才能将其写为已验证。卸载通过已安装包名执行 `dsh plugin --profile web remove dsh-model-input-capabilities`。
+发布流程必须对干净 profile 执行这条完整命令，插件 README 才能将其写为已验证。卸载通过已安装包名执行 `dsh plugin --profile web remove -w dsh-model-input-capabilities`。
 
 ## 核心提取
 
